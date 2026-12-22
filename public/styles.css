@@ -275,6 +275,9 @@ td code { display: inline-block; margin: 1px 2px 1px 0; }
 .item-form { display: grid; gap: 16px; }
 .item-form #custom-module-fields { display: grid; grid-template-columns: 130px 1fr; gap: 13px; }
 .item-form .modal-actions { margin-top: 6px; }
+.item-form .save-module-choice { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 9px; min-height: 32px; cursor: pointer; }
+.save-module-choice input { width: 18px; min-height: 18px; height: 18px; margin: 0; padding: 0; accent-color: var(--blue); }
+#remove-saved-module { justify-self: start; }
 #saved-justification-search { display: block; min-height: 42px; max-height: 160px; margin: 18px 0 10px; resize: none; overflow-y: auto; }
 .preview-modal-card { width: min(1180px, calc(100vw - 40px)); }
 .preview-paper { max-height: calc(100vh - 150px); overflow-x: hidden; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; background: #e8eeee; padding: 18px; }

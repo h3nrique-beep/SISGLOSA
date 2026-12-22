@@ -109,7 +109,14 @@ async function wait() {
     response = await request('/api/guides', { method: 'POST', body: JSON.stringify({ number: finalized.number, guideCode: finalized.guide_code, ocs: finalized.ocs, patient: 'Paciente atualizado', attendanceNumber: finalized.attendance_number, billed: finalized.billed, status: 'FINALIZADA', items: finalized.items.map((item, index) => ({ ...item, amount: index === 0 ? 25 : item.amount })) }) }); assert.equal(response.status, 201);
     response = await request('/api/draft'); assert.equal(await response.json(), null, 'gravar a guia apaga o rascunho automático');
     response = await request(`/api/guides/${finalized.number}/history`); const editedHistory = await response.json(); assert.equal(editedHistory[0].action, 'Guia editada'); assert.ok(editedHistory[0].details.some((detail) => detail.includes('Paciente: Paciente teste → Paciente atualizado'))); assert.ok(editedHistory[0].details.some((detail) => detail.includes('Item 1') && detail.includes('Valor')));
-    response = await request('/api/options/modules'); assert.ok((await response.json()).includes('Glosa: Taxa personalizada'));
+    response = await request('/api/options/modules'); assert.ok(!(await response.json()).includes('Glosa: Taxa personalizada'), 'título usado na guia não é salvo sozinho');
+    for (let i = 0; i < 2; i += 1) { response = await request('/api/options/modules', { method: 'POST', body: JSON.stringify({ value: 'Glosa: Taxa personalizada' }) }); assert.equal(response.status, 201, 'salvar repetido não falha'); }
+    response = await request('/api/options/modules'); assert.equal((await response.json()).filter((module) => module === 'Glosa: Taxa personalizada').length, 1);
+    response = await request('/api/options/modules', { method: 'POST', body: JSON.stringify({ value: 'Ajuste: Temporário' }) }); assert.equal(response.status, 201);
+    response = await request('/api/options/modules', { method: 'DELETE', body: JSON.stringify({ value: 'Ajuste: Temporário' }) }); assert.equal(response.status, 200);
+    response = await request('/api/options/modules'); assert.ok(!(await response.json()).includes('Ajuste: Temporário'));
+    response = await request('/api/options/modules', { method: 'DELETE', body: JSON.stringify({ value: 'Glosa de taxa' }) }); assert.equal(response.status, 400, 'módulo padrão não sai');
+    response = await request('/api/options/specialties', { method: 'POST', body: JSON.stringify({ value: 'Cardiologia' }) }); assert.equal(response.status, 201);
     response = await request('/api/options/justifications?module=Ajuste%20de%20honor%C3%A1rios'); const justifications = [...await response.json(), ...await (await request('/api/options/justifications?module=Glosa%3A%20Taxa%20personalizada')).json()]; assert.ok(justifications.includes('Ajuste, será pago R$ conforme as regras da CBHPM Edição 2014 e de acordo com o item 5 do referencial de custos do contrato.')); assert.ok(justifications.includes('Justificativa registrada pelo auditor.'));
     response = await request('/api/options/justifications?module=Glosa%20de%20material'); assert.ok(!(await response.json()).includes('Justificativa registrada pelo auditor.'), 'justificativa de outro módulo não aparece');
     response = await request('/api/options/justifications', { method: 'DELETE', body: JSON.stringify({ module: 'Glosa: Taxa personalizada', justification: 'Justificativa registrada pelo auditor.' }) }); assert.equal(response.status, 200);
@@ -167,6 +174,7 @@ async function wait() {
     response = await request('/api/options/ocs'); assert.deepEqual(await response.json(), []);
     response = await request('/api/options/specifications?module=Ajuste%20de%20honor%C3%A1rios'); assert.deepEqual(await response.json(), []);
     response = await request('/api/options/modules'); assert.ok(!(await response.json()).includes('Glosa: Taxa personalizada'));
+    response = await request('/api/options/specialties'); assert.deepEqual(await response.json(), []);
     response = await request('/api/guides', { method: 'POST', body: JSON.stringify({ ocs: 'OCS novo', patient: 'Paciente novo', billed: 0, items: [], status: 'RASCUNHO' }) }); assert.equal(response.status, 201);
     response = await request('/api/guides'); assert.equal((await response.json()).length, 1, 'vê só a própria guia');
     response = await request('/api/options/patients'); assert.deepEqual(await response.json(), ['Paciente novo']);

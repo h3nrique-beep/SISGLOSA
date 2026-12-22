@@ -119,6 +119,8 @@ const routes = [
   ['POST', '/api/options/specialties', 'user', async (ctx) => ctx.reply(201, await options.saveSpecialty(ctx.session.userId, (await body(ctx.request)).value))],
   ['DELETE', '/api/options/specialties', 'user', async (ctx) => { await options.deleteSpecialty(ctx.session.userId, (await body(ctx.request)).value); return {}; }],
   ['GET', '/api/options/modules', 'user', (ctx) => options.modules(ctx.session.userId)],
+  ['POST', '/api/options/modules', 'user', async (ctx) => ctx.reply(201, await options.saveModule(ctx.session.userId, (await body(ctx.request)).value))],
+  ['DELETE', '/api/options/modules', 'user', async (ctx) => { await options.deleteModule(ctx.session.userId, (await body(ctx.request)).value); return {}; }],
   ['GET', '/api/options/justifications', 'user', (ctx) => options.justifications(ctx.session.userId, ctx.url.searchParams.get('module'))],
   ['POST', '/api/options/justifications', 'user', async (ctx) => { const data = await body(ctx.request); return ctx.reply(201, await options.saveJustification(ctx.session.userId, data.module, data.justification)); }],
   ['DELETE', '/api/options/justifications', 'user', async (ctx) => { const data = await body(ctx.request); await options.deleteJustification(ctx.session.userId, data.module, data.justification); return {}; }],

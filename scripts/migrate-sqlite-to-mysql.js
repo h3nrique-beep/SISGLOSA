@@ -7,7 +7,7 @@ const mysql = require('mysql2/promise');
 if (!process.env.DB_HOST || !process.env.DB_USER || !process.env.DB_NAME) throw new Error('Defina DB_HOST, DB_USER, DB_PASSWORD e DB_NAME antes de migrar.');
 
 // Ordem respeita as chaves estrangeiras (guias antes dos itens e do histórico).
-const TABLES = ['users', 'guides', 'guide_items', 'guide_edits', 'deleted_justifications', 'saved_justifications', 'hidden_suggestions', 'system_settings', 'update_packages', 'guide_drafts'];
+const TABLES = ['users', 'guides', 'guide_items', 'guide_edits', 'deleted_justifications', 'saved_justifications', 'hidden_suggestions', 'saved_specialties', 'saved_modules', 'system_settings', 'update_packages', 'guide_drafts'];
 
 (async () => {
   const source = new DatabaseSync(process.env.SQLITE_FILE || path.join(__dirname, '..', 'data', 'guias.db'), { readOnly: true });

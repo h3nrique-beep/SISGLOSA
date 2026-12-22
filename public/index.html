@@ -183,7 +183,8 @@
       <div class="item-mode-switch" role="tablist" aria-label="Tipo de módulo"><button type="button" class="item-mode active" data-mode="existing" role="tab" aria-selected="true">Módulo existente</button><button type="button" class="item-mode" data-mode="custom" role="tab" aria-selected="false">Criar módulo</button></div>
       <form id="item-form" class="item-form">
         <label id="existing-module-field">Módulo disponível<select id="add-module"></select></label>
-        <div id="custom-module-fields" hidden><label>Tipo<select id="custom-module-type"><option>Ajuste</option><option>Glosa</option></select></label><label>Novo módulo<input id="custom-module-name" maxlength="100" placeholder="Ex.: procedimento administrativo"></label></div>
+        <button id="remove-saved-module" type="button" class="text-button danger-text with-label" hidden><i class="bi bi-trash" aria-hidden="true"></i>Remover dos salvos</button>
+        <div id="custom-module-fields" hidden><label>Tipo<select id="custom-module-type"><option>Ajuste</option><option>Glosa</option></select></label><label>Novo módulo<input id="custom-module-name" maxlength="100" placeholder="Ex.: procedimento administrativo"></label><label class="save-module-choice"><input id="save-custom-module" type="checkbox">Salvar este título para as próximas guias</label></div>
         <div class="modal-actions"><button id="item-modal-cancel" type="button" class="secondary">Cancelar</button><button id="item-modal-submit" type="submit">Adicionar item</button></div>
       </form>
     </section>

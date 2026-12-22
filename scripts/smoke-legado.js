@@ -15,10 +15,16 @@ const options = require('../lib/options');
   await run("INSERT INTO saved_justifications (fingerprint, justification) VALUES ('a', 'Glosa salva pela Tacya.')");
   await run("INSERT INTO deleted_justifications (fingerprint, justification) VALUES ('b', 'Excluída por alguém.')");
   await run("INSERT INTO hidden_suggestions (fingerprint, kind, suggestion) VALUES ('c', 'ocs', 'HOSPITAL')");
+  await run("INSERT INTO guides (number, ocs, patient, billed, owner_id) VALUES (1, 'OCS', 'P', '0', 2)");
+  await run("INSERT INTO guide_items (guide_number, module, specification, justification, amount) VALUES (1, 'Ajuste: Antigo', 'E', 'J', '1')");
   await options.adoptLegacy();
+  assert.ok((await options.modules(2)).includes('Ajuste: Antigo'), 'título já usado vira salvo');
+  assert.ok(!(await options.modules(1)).includes('Ajuste: Antigo'), 'só para o dono da guia');
+  await options.deleteModule(2, 'Ajuste: Antigo');
   await options.adoptLegacy(); // de novo: não duplica nem falha
   assert.ok((await options.justifications(2, 'Glosa de taxa')).includes('Glosa salva pela Tacya.'), 'auditora mantém a sua');
   assert.ok(!(await options.justifications(1, 'Glosa de taxa')).includes('Glosa salva pela Tacya.'), 'admin não vê a da auditora');
+  assert.ok(!(await options.modules(2)).includes('Ajuste: Antigo'), 'título removido não volta');
   const count = async (table, where) => Number((await all(`SELECT COUNT(*) AS total FROM ${table} WHERE ${where}`))[0].total);
   for (const table of ['saved_justifications', 'deleted_justifications', 'hidden_suggestions']) assert.equal(await count(table, 'owner_id IS NULL'), 0, `${table} sem registro sem dono`);
   assert.equal(await count('saved_justifications', 'owner_id IS NOT NULL'), 1, 'salva vai só para a auditora');
