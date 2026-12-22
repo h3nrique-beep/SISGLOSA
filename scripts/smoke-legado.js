@@ -31,6 +31,12 @@ const options = require('../lib/options');
   assert.equal(await count('deleted_justifications', 'owner_id IS NOT NULL'), 2, 'excluída vale para os dois de guias');
   assert.equal(await count('hidden_suggestions', 'owner_id IS NOT NULL'), 2, 'oculta vale para os dois de guias');
   assert.deepEqual(await options.ocs(1), [], 'sugestão oculta continua oculta');
+  // Faturamento é de cada usuário: o outro não vê, não edita e não exclui.
+  const faturamento = require('../lib/faturamento');
+  const billing = await faturamento.save(2, { period: 'P', ocs: 'O', items: [{ patient: 'X', billed: 1 }] });
+  assert.deepEqual(await faturamento.list(1), []);
+  for (const action of [() => faturamento.get(billing.id, 1), () => faturamento.save(1, billing), () => faturamento.remove(billing.id, 1)]) await assert.rejects(action, /não encontrado/);
+  assert.equal((await faturamento.get(billing.id, 2)).items.length, 1);
   // Registro de ações: o que passou de 1 ano sai; o resto fica.
   const audit = require('../lib/audit');
   const day = 24 * 60 * 60 * 1000;

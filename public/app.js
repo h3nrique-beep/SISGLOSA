@@ -17,11 +17,12 @@ let justificationModule = '';
 let manualJustificationTarget;
 // Nova chave: a antiga gravava o tema do sistema automaticamente e prenderia todos no escuro.
 const themeKey = 'sisglosa-theme';
-const routes = { dashboard: '/', guide: '/guias', recent: '/registros', admin: '/administracao', developer: '/desenvolvedor' };
+const routes = { dashboard: '/', guide: '/guias', recent: '/registros', billing: '/faturamentos', 'billing-edit': '/faturamento', admin: '/administracao', developer: '/desenvolvedor' };
 const routeScreen = Object.fromEntries(Object.entries(routes).map(([screen, route]) => [route, screen]));
 
 function isHonor(module) { return module.includes('honorário'); }
 function hasSector(module) { return ['Glosa de material', 'Glosa de medicamento'].includes(module); }
+function hasProfessional(module) { return module === 'Glosa de fisioterapia'; }
 function setTheme(theme) { document.documentElement.dataset.theme = theme; const label = theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'; $('#theme-icon').className = `bi bi-${theme === 'dark' ? 'sun' : 'moon-stars'}`; $('#theme-toggle').setAttribute('aria-pressed', String(theme === 'dark')); $('#theme-toggle').setAttribute('aria-label', label); $('#theme-toggle').title = label; }
 function isAdjustment(module) { return module.startsWith('Ajuste'); }
 function amount(value) { return Number(String(value ?? '').replace(/[^0-9,-]/g, '').replace(/\./g, '').replace(',', '.')) || 0; }
@@ -55,9 +56,9 @@ async function api(url, options = {}) {
 }
 function showLogin() { currentSession = null; history.replaceState(null, '', '/login'); $('#app-view').hidden = true; $('#app-view').style.display = 'none'; $('#password-view').hidden = true; $('#login-view').hidden = false; $('#login-view').style.display = 'grid'; document.body.classList.remove('loading'); }
 function showPasswordView() { $('#login-view').hidden = true; $('#login-view').style.display = 'none'; $('#app-view').hidden = true; $('#password-view').hidden = false; $('#password-view').style.display = 'grid'; document.body.classList.remove('loading'); $('#password-form').reset(); $('#password-form input').focus(); }
-const roleLabels = { user: 'Guias', admin: 'Administrador' }, roleIcons = { user: 'bi-file-earmark-text', admin: 'bi-shield-lock' };
+const roleLabels = { user: 'Guias', faturamento: 'Faturamento', admin: 'Administrador' }, roleIcons = { user: 'bi-file-earmark-text', faturamento: 'bi-receipt', admin: 'bi-shield-lock' };
 function renderRoleSwitch(session) { const roles = session.roles || [session.role]; $('#role-switch').hidden = roles.length < 2; $('#role-switch').innerHTML = roles.map((role) => `<label title="Entrar como ${roleLabels[role]}"><input type="radio" name="active-role" value="${role}"${role === session.role ? ' checked' : ''}><span><i class="bi ${roleIcons[role]}" aria-hidden="true"></i>${roleLabels[role]}</span></label>`).join(''); }
-function showApp(session) { currentSession = session; const admin = session.role === 'admin'; const screen = routeScreen[location.pathname]; const params = new URLSearchParams(location.search), requestedGuide = Number(params.get('guia')), freshGuide = params.has('nova') || requestedGuide > 0; $('#username').textContent = session.username; renderRoleSwitch(session); if (session.version) $('#app-version').textContent = `v${session.version}`; document.querySelectorAll('.admin-only').forEach((item) => { item.hidden = !admin; }); document.querySelectorAll('.guide-only').forEach((item) => { item.hidden = admin; }); $('#login-view').hidden = true; $('#login-view').style.display = 'none'; $('#password-view').hidden = true; $('#app-view').hidden = false; $('#app-view').style.display = 'flex'; document.body.classList.remove('loading'); if (admin) { api('/api/admin/monitor').then((data) => markDeveloperNav(data.health)).catch(() => {}); return navigate(screen === 'developer' ? 'developer' : 'admin', !['admin', 'developer'].includes(screen)); } resetGuide(); if (!freshGuide) restoreDraft(); totals(); loadOcs(); loadModules(); loadJustifications(); navigate(['dashboard', 'guide', 'recent'].includes(screen) ? screen : 'dashboard', !['dashboard', 'guide', 'recent'].includes(screen)); if (screen === 'guide' && Number.isInteger(requestedGuide) && requestedGuide > 0) openGuide(requestedGuide); }
+function showApp(session) { currentSession = session; const admin = session.role === 'admin'; const screen = routeScreen[location.pathname]; const params = new URLSearchParams(location.search), requestedGuide = Number(params.get('guia')), freshGuide = params.has('nova') || requestedGuide > 0; $('#username').textContent = session.username; renderRoleSwitch(session); if (session.version) $('#app-version').textContent = `v${session.version}`; document.querySelectorAll('.admin-only').forEach((item) => { item.hidden = !admin; }); document.querySelectorAll('.guide-only').forEach((item) => { item.hidden = session.role !== 'user'; }); document.querySelectorAll('.billing-only').forEach((item) => { item.hidden = session.role !== 'faturamento'; }); $('#login-view').hidden = true; $('#login-view').style.display = 'none'; $('#password-view').hidden = true; $('#app-view').hidden = false; $('#app-view').style.display = 'flex'; document.body.classList.remove('loading'); if (admin) { api('/api/admin/monitor').then((data) => markDeveloperNav(data.health)).catch(() => {}); return navigate(screen === 'developer' ? 'developer' : 'admin', !['admin', 'developer'].includes(screen)); } if (session.role === 'faturamento') return showBilling(screen); resetGuide(); if (!freshGuide) restoreDraft(); totals(); loadOcs(); loadModules(); loadJustifications(); navigate(['dashboard', 'guide', 'recent'].includes(screen) ? screen : 'dashboard', !['dashboard', 'guide', 'recent'].includes(screen)); if (screen === 'guide' && Number.isInteger(requestedGuide) && requestedGuide > 0) openGuide(requestedGuide); }
 
 function moduleOptions(selected) {
   return ['Ajuste', 'Glosa'].map((prefix) => `<optgroup label="${prefix}s">${modules.filter((module) => module.startsWith(prefix)).map((module) => `<option value="${escape(module)}" ${module === selected ? 'selected' : ''}>${escape(module)}</option>`).join('')}</optgroup>`).join('');
@@ -78,7 +79,7 @@ function openJustificationModal(target) { justificationTarget = target; justific
 function closeManualJustificationModal() { $('#manual-justification-modal').hidden = true; manualJustificationTarget = null; }
 function openManualJustificationModal(target) { manualJustificationTarget = target; $('#manual-justification-text').value = target.value; $('#manual-justification-modal').hidden = false; $('#manual-justification-text').focus(); }
 function setJustificationMode(row) { $('.justification-composer', row).hidden = false; }
-function rowValues(row) { return { module: $('.module', row).value, specification: $('.specification', row).value, specialty: $('.specialty', row).value, crm: $('.crm', row).value, sector: $('.sector', row).value, justification: $('.justification', row).value, amount: amount($('.amount', row).value) }; }
+function rowValues(row) { return { module: $('.module', row).value, specification: $('.specification', row).value, specialty: $('.specialty', row).value, crm: $('.crm', row).value, sector: $('.sector', row).value, professional: $('.professional', row).value, justification: $('.justification', row).value, amount: amount($('.amount', row).value) }; }
 function rows() { return [...$('#items').rows]; }
 function addItem(module = activeModule, item = {}) {
   if (!modules.includes(item.module || module)) modules.push(item.module || module);
@@ -90,12 +91,13 @@ function addItem(module = activeModule, item = {}) {
   $('.specialty', row).value = item.specialty || '';
   $('.crm', row).value = item.crm || '';
   $('.sector', row).value = item.sector || '';
+  $('.professional', row).value = item.professional || '';
   $('.justification', row).value = item.justification || '';
   $('.amount', row).value = item.amount === undefined ? '0,00' : Number(item.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   setJustificationMode(row);
   $('.suggestion-toggle', row).onclick = () => openJustificationModal($('.justification', row));
   $('.manual-justification-toggle', row).onclick = () => openManualJustificationModal($('.justification', row));
-  $('.module', row).addEventListener('change', () => { $('.specification', row).value = ''; $('.specialty', row).value = ''; $('.crm', row).value = ''; $('.sector', row).value = ''; $('.justification', row).value = ''; $('.amount', row).value = '0,00'; activeModule = $('.module', row).value; pruneCustomModules(); $('#add-module').value = activeModule; setJustificationMode(row); showAll = false; renderFlow(); loadSpecifications(activeModule); totals(); persistDraft(); });
+  $('.module', row).addEventListener('change', () => { $('.specification', row).value = ''; $('.specialty', row).value = ''; $('.crm', row).value = ''; $('.sector', row).value = ''; $('.professional', row).value = ''; $('.justification', row).value = ''; $('.amount', row).value = '0,00'; activeModule = $('.module', row).value; pruneCustomModules(); $('#add-module').value = activeModule; setJustificationMode(row); showAll = false; renderFlow(); loadSpecifications(activeModule); totals(); persistDraft(); });
   $('.remove', row).addEventListener('click', () => { row.remove(); pruneCustomModules(); totals(); renderFlow(); persistDraft(); });
   row.addEventListener('input', () => { totals(); persistDraft(); });
   bindMoneyInput($('.amount', row));
@@ -110,6 +112,8 @@ function renderFlow() {
   document.querySelectorAll('.honor-column').forEach((cell) => cell.toggleAttribute('hidden', !honor && !showAll));
   rows().forEach((row) => { const rowSector = hasSector($('.module', row).value); const cell = $('.sector-cell', row); cell.toggleAttribute('hidden', !rowSector && !showAll); $('.sector', row).toggleAttribute('hidden', !rowSector); });
   document.querySelectorAll('.sector-column').forEach((cell) => cell.toggleAttribute('hidden', !hasSector(activeModule) && !showAll));
+  rows().forEach((row) => { const rowProfessional = hasProfessional($('.module', row).value); $('.professional-cell', row).toggleAttribute('hidden', !rowProfessional && !showAll); $('.professional', row).toggleAttribute('hidden', !rowProfessional); });
+  document.querySelectorAll('.professional-column').forEach((cell) => cell.toggleAttribute('hidden', !hasProfessional(activeModule) && !showAll));
   renderModuleMap();
 }
 // Mapa dos módulos agrupado em Ajustes e Glosas, com a quantidade de itens lançados em cada um.
@@ -138,7 +142,7 @@ function previewSections(items, prefix, title) {
   const sections = modules.filter((module) => module.startsWith(prefix)).map((module) => {
     const group = items.filter((item) => item.module === module); if (!group.length) return '';
     const label = module === 'Ajuste de honorários' ? 'Honorários - Ajuste' : module.toUpperCase(); const total = group.reduce((sum, item) => sum + item.amount, 0);
-    return `<h3>${escape(label)}</h3><table><thead><tr><th>Item</th><th>Especificação</th><th>Justificativa</th><th>${prefix}</th></tr></thead><tbody>${group.map((item, index) => { const details = [item.specification, isHonor(module) && item.specialty, isHonor(module) && item.crm ? `CRM: ${item.crm}` : ''].filter(Boolean).join(' - ') + (hasSector(module) && item.sector ? ` – ${item.sector}` : ''); return `<tr><td>${index + 1}</td><td>${escape(details)}</td><td>${escape(item.justification)}</td><td class="money">${format(item.amount)}</td></tr>`; }).join('')}<tr class="total"><th colspan="3">Total de ${escape(label)}</th><th class="money">${format(total)}</th></tr></tbody></table>`;
+    return `<h3>${escape(label)}</h3><table><thead><tr><th>Item</th><th>Especificação</th><th>Justificativa</th><th>${prefix}</th></tr></thead><tbody>${group.map((item, index) => { const details = [item.specification, isHonor(module) && item.specialty, isHonor(module) && item.crm ? `CRM: ${item.crm}` : ''].filter(Boolean).join(' - ') + (hasSector(module) && item.sector ? ` – ${item.sector}` : '') + (hasProfessional(module) && item.professional ? ` – Profissional: ${item.professional}` : ''); return `<tr><td>${index + 1}</td><td>${escape(details)}</td><td>${escape(item.justification)}</td><td class="money">${format(item.amount)}</td></tr>`; }).join('')}<tr class="total"><th colspan="3">Total de ${escape(label)}</th><th class="money">${format(total)}</th></tr></tbody></table>`;
   }).join('');
   return sections ? `<h2>${title}</h2>${sections}` : '';
 }
@@ -351,8 +355,8 @@ function showDevTab(tab) {
 document.querySelectorAll('.dev-tab').forEach((button) => { button.onclick = () => showDevTab(button.dataset.tab); });
 let savedDevTab = 'saude'; try { savedDevTab = localStorage.getItem(devTabKey) || 'saude'; } catch {}
 showDevTab(savedDevTab);
-const auditActions = { login: 'Entrou no sistema', login_falhou: 'Falha de login', login_bloqueado: 'Login bloqueado (muitas tentativas)', perfil_trocado: 'Trocou o perfil ativo', senha_trocada: 'Trocou a própria senha', usuario_criado: 'Criou usuário', senha_redefinida: 'Redefiniu a senha', perfis_alterados: 'Alterou perfis', usuario_removido: 'Removeu usuário', pacote_aplicado: 'Aplicou pacote', integridade_aceita: 'Aceitou o estado do código', guia_excluida: 'Excluiu guia' };
-function auditDetail(entry) { const roles = (list) => (list || []).map((role) => roleLabels[role] || role).join(' + '); return [entry.target, entry.roles && roles(entry.roles), entry.role && roleLabels[entry.role], entry.version && `v${entry.version}`, entry.guide && `guia nº ${entry.guide}`].filter(Boolean).join(' · ') || '—'; }
+const auditActions = { login: 'Entrou no sistema', login_falhou: 'Falha de login', login_bloqueado: 'Login bloqueado (muitas tentativas)', perfil_trocado: 'Trocou o perfil ativo', senha_trocada: 'Trocou a própria senha', usuario_criado: 'Criou usuário', senha_redefinida: 'Redefiniu a senha', perfis_alterados: 'Alterou perfis', usuario_removido: 'Removeu usuário', pacote_aplicado: 'Aplicou pacote', integridade_aceita: 'Aceitou o estado do código', guia_excluida: 'Excluiu guia', faturamento_excluido: 'Excluiu faturamento' };
+function auditDetail(entry) { const roles = (list) => (list || []).map((role) => roleLabels[role] || role).join(' + '); return [entry.target, entry.roles && roles(entry.roles), entry.role && roleLabels[entry.role], entry.version && `v${entry.version}`, entry.guide && `guia nº ${entry.guide}`, entry.billing && `faturamento nº ${entry.billing}`].filter(Boolean).join(' · ') || '—'; }
 // Um dia por vez, no fuso do navegador. O seletor lista hoje e os dias em que o sistema teve alguma ação.
 const localDay = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 async function loadAudit(day = $('#audit-day').value || localDay()) {
@@ -379,7 +383,7 @@ async function openGuide(number) {
     navigate('recent');
   }
 }
-function navigate(screen, push = true) { if (['admin', 'developer'].includes(screen) && currentSession?.role !== 'admin') return; if (['dashboard', 'guide', 'recent'].includes(screen) && currentSession?.role === 'admin') return; if (push && routes[screen] !== location.pathname) history.pushState(null, '', routes[screen]); document.querySelectorAll('.screen').forEach((item) => { item.hidden = item.id !== `${screen}-screen`; }); document.querySelectorAll('.nav-link').forEach((item) => item.classList.toggle('active', item.dataset.screen === screen)); if (screen === 'dashboard') loadDashboard().catch((error) => toast(error.message, 'error')); if (screen === 'recent') loadRecent().catch((error) => toast(error.message, 'error')); if (screen === 'admin') loadUsers().catch((error) => toast(error.message, 'error')); if (screen === 'developer') loadDeveloper(); }
+function navigate(screen, push = true) { if (['admin', 'developer'].includes(screen) && currentSession?.role !== 'admin') return; if (['dashboard', 'guide', 'recent'].includes(screen) && currentSession?.role !== 'user') return; if (['billing', 'billing-edit'].includes(screen) && currentSession?.role !== 'faturamento') return; if (push && routes[screen] !== location.pathname) history.pushState(null, '', routes[screen]); document.querySelectorAll('.screen').forEach((item) => { item.hidden = item.id !== `${screen}-screen`; }); document.querySelectorAll('.nav-link').forEach((item) => item.classList.toggle('active', item.dataset.screen === screen)); if (screen === 'dashboard') loadDashboard().catch((error) => toast(error.message, 'error')); if (screen === 'recent') loadRecent().catch((error) => toast(error.message, 'error')); if (screen === 'billing') loadBilling().catch((error) => toast(error.message, 'error')); if (screen === 'admin') loadUsers().catch((error) => toast(error.message, 'error')); if (screen === 'developer') loadDeveloper(); }
 
 $('#login-form').addEventListener('submit', async (event) => { event.preventDefault(); $('#login-error').hidden = true; try { const form = new FormData(event.currentTarget); const session = await api('/api/login', { method: 'POST', body: JSON.stringify(Object.fromEntries(form)) }); if (session.mustChangePassword) { currentSession = session; showPasswordView(); } else showApp(session); } catch (error) { $('#login-error').textContent = error.message; $('#login-error').hidden = false; } });
 $('#password-form').addEventListener('submit', async (event) => { event.preventDefault(); $('#password-error').hidden = true; try { const form = new FormData(event.currentTarget); const session = await api('/api/password', { method: 'POST', body: JSON.stringify(Object.fromEntries(form)) }); showApp(session); toast('Senha atualizada com sucesso.', 'success'); } catch (error) { $('#password-error').textContent = error.message; $('#password-error').hidden = false; } });
@@ -451,6 +455,70 @@ bindSuggestions($('#patient'), () => patientOptions, 'patients');
 $('#previous-module').onclick = () => activateModule(modules[Math.max(0, modules.indexOf(activeModule) - 1)]);
 $('#next-module').onclick = () => activateModule(modules[Math.min(modules.length - 1, modules.indexOf(activeModule) + 1)]);
 $('#show-all').onclick = () => { showAll = !showAll; renderFlow(); };
+
+// Faturamento por OCS (perfil Faturamento): cabeçalho e uma linha por paciente, com relatório próprio em A4 deitado.
+let billingId = 0, billingJustifications = [];
+let billingDirty = ''; // usuário com alterações não salvas: evita perder a digitação ao sair ou se a sessão cair
+const billingForm = $('#billing-form');
+const billingField = (name) => billingForm.elements[name];
+const decimal = (value) => Number(value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function billingValues(row) { const value = (name) => $(`.${name}`, row).value; return { patient: value('patient'), guide_code: value('guide-code'), billed: amount(value('billed')), glosa: amount(value('glosa')), ajuste: amount(value('ajuste')), justification: value('justification') }; }
+function renderBillingTotals() {
+  const total = { billed: 0, glosa: 0, ajuste: 0 };
+  [...$('#billing-items').rows].forEach((row, index) => { const item = billingValues(row); $('.order', row).textContent = index + 1; $('.audited', row).textContent = format(item.billed - item.glosa + item.ajuste); Object.keys(total).forEach((name) => { total[name] += item[name]; }); });
+  $('#billing-total-billed').textContent = format(total.billed); $('#billing-total-glosa').textContent = format(total.glosa); $('#billing-total-ajuste').textContent = format(total.ajuste); $('#billing-total-audited').textContent = format(total.billed - total.glosa + total.ajuste);
+}
+function changeBilling() { billingDirty = currentSession?.username || billingDirty; renderBillingTotals(); }
+function addBillingItem(item = {}) {
+  const row = $('#billing-item-template').content.firstElementChild.cloneNode(true);
+  $('.patient', row).value = item.patient || ''; $('.guide-code', row).value = item.guide_code || ''; $('.justification', row).value = item.justification || '';
+  ['billed', 'glosa', 'ajuste'].forEach((name) => { const input = $(`.${name}`, row); input.value = decimal(item[name]); input.onfocus = () => input.select(); input.addEventListener('input', () => { input.value = cents(input.value); }); });
+  bindSuggestions($('.justification', row), () => billingJustifications, 'billing-justifications', saveBillingJustification);
+  $('.remove', row).onclick = () => { row.remove(); changeBilling(); };
+  $('#billing-items').append(row); renderBillingTotals(); return row;
+}
+async function saveBillingJustification(value) { await api('/api/options/billing-justifications', { method: 'POST', body: JSON.stringify({ value }) }); toast('Justificativa salva.', 'success'); }
+function fillBilling(data = {}) {
+  billingId = data.id || 0; billingDirty = ''; billingForm.reset();
+  if (data.id) ['period', 'ocs', 'billed_group', 'sent_creditor', 'sent_provider'].forEach((name) => { billingField(name).value = data[name]; });
+  $('#billing-items').replaceChildren(); (data.items?.length ? data.items : [{}]).forEach(addBillingItem);
+  $('#billing-title').textContent = data.id ? 'Editar faturamento' : 'Novo faturamento';
+}
+async function confirmDiscardBilling() { return !billingDirty || confirmAction('As alterações deste faturamento ainda não foram salvas e serão perdidas.', { title: 'Descartar alterações', confirm: 'Descartar', danger: true }); }
+async function newBilling() { if (!await confirmDiscardBilling()) return; fillBilling(); navigate('billing-edit'); billingField('period').focus(); }
+async function openBilling(id) { if (!await confirmDiscardBilling()) return; fillBilling(await api(`/api/billing/${id}`)); navigate('billing-edit'); }
+async function saveBilling() {
+  const header = Object.fromEntries(['period', 'ocs', 'billed_group', 'sent_creditor', 'sent_provider'].map((name) => [name, billingField(name).value]));
+  const items = [...$('#billing-items').rows].map(billingValues).filter((item) => Object.values(item).some((value) => String(value).trim() && value !== 0));
+  const saved = await api('/api/billing', { method: 'POST', body: JSON.stringify({ id: billingId, ...header, items }) });
+  fillBilling(saved); toast('Faturamento salvo.', 'success'); return saved;
+}
+const printBilling = (id) => window.open(`/api/billing/${id}/report`, '_blank');
+async function loadBilling() {
+  const list = await api('/api/billing'), target = $('#billing-list'); target.replaceChildren();
+  if (!list.length) return emptyRow(target, 8, 'Nenhum faturamento registrado. Clique em Novo faturamento para começar.');
+  list.forEach((report) => {
+    const row = document.createElement('tr');
+    row.innerHTML = `<td>${escape(report.period)}</td><td>${escape(report.ocs)}</td><td class="end">${report.patients}</td><td class="money">${format(report.billed)}</td><td class="money">${format(report.glosa)}</td><td class="money">${format(report.ajuste)}</td><td class="money">${format(report.auditado)}</td><td class="row-actions"><button type="button" class="open">Abrir</button>${iconButton('report', 'printer', 'Imprimir / PDF')}${iconButton('delete', 'trash', 'Excluir faturamento', ' danger-text')}</td>`;
+    $('.open', row).onclick = () => openBilling(report.id).catch((error) => toast(error.message, 'error'));
+    $('.report', row).onclick = () => printBilling(report.id);
+    $('.delete', row).onclick = async () => { if (!await confirmAction(`O faturamento ${report.period} de ${report.ocs} será removido da lista.`, { title: 'Excluir faturamento', confirm: 'Excluir', danger: true })) return; try { await api(`/api/billing/${report.id}`, { method: 'DELETE' }); if (billingId === report.id) fillBilling(); toast('Faturamento excluído.', 'success'); loadBilling(); } catch (error) { toast(error.message, 'error'); } };
+    target.append(row);
+  });
+}
+function showBilling(screen) {
+  api('/api/options/billing-justifications').then((list) => { billingJustifications = list; }).catch((error) => toast(error.message, 'error'));
+  // Sessão caiu no meio da digitação e o mesmo usuário entrou de novo: mantém o que estava na tela.
+  if (billingDirty && billingDirty === currentSession.username) return navigate('billing-edit');
+  fillBilling(); navigate(screen === 'billing-edit' ? screen : 'billing', screen !== 'billing-edit' && screen !== 'billing');
+}
+$('#billing-new').onclick = newBilling;
+$('#billing-add-item').onclick = () => { $('.patient', addBillingItem()).focus(); };
+billingForm.addEventListener('input', changeBilling);
+billingForm.addEventListener('submit', (event) => { event.preventDefault(); saveBilling().catch((error) => toast(error.message, 'error')); });
+$('#billing-save').onclick = () => billingForm.requestSubmit();
+$('#billing-print').onclick = async () => { if (!billingDirty && billingId) return printBilling(billingId); if (!billingForm.reportValidity()) return; const report = window.open('', '_blank'); try { const saved = await saveBilling(); if (report) report.location = `/api/billing/${saved.id}/report`; } catch (error) { report?.close(); toast(error.message, 'error'); } };
+addEventListener('beforeunload', (event) => { if (billingDirty) event.preventDefault(); });
 
 $('#new-user-form').addEventListener('submit', async (event) => { event.preventDefault(); const formElement = event.currentTarget; const button = $('button', formElement); if (button.disabled) return; button.disabled = true; try { const form = new FormData(formElement); const user = await api('/api/users', { method: 'POST', body: JSON.stringify({ username: form.get('username'), roles: form.getAll('roles') }) }); formElement.reset(); toast(`Usuário ${user.username} criado. Senha temporária: ${user.temporaryPassword}.`, 'success'); await loadUsers(); } catch (error) { if (error.message === 'Esse usuário já existe.') await loadUsers(); toast(error.message, 'error'); } finally { button.disabled = false; } });
 const showFileName = () => { $('#update-file-name').textContent = $('#update-file').files[0]?.name || 'Nenhum arquivo selecionado'; };

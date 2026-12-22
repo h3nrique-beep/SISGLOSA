@@ -75,17 +75,35 @@ async function wait() {
     // Perfis múltiplos: admin dá Guias ao "administrador", que alterna entre os dois perfis.
     response = await request('/api/users'); const multi = (await response.json()).find((user) => user.username === 'administrador'); assert.deepEqual(multi.roles, ['admin']);
     response = await request(`/api/users/${multi.id}/roles`, { method: 'PUT', body: JSON.stringify({ roles: [] }) }); assert.equal(response.status, 400);
-    response = await request(`/api/users/${multi.id}/roles`, { method: 'PUT', body: JSON.stringify({ roles: ['admin', 'user'] }) }); assert.deepEqual((await response.json()).roles, ['user', 'admin']);
+    response = await request(`/api/users/${multi.id}/roles`, { method: 'PUT', body: JSON.stringify({ roles: ['admin', 'user', 'faturamento'] }) }); assert.deepEqual((await response.json()).roles, ['user', 'faturamento', 'admin']);
     response = await request('/api/users/1/roles', { method: 'PUT', body: JSON.stringify({ roles: ['user'] }) }); assert.equal(response.status, 400, 'admin não perde o próprio perfil');
     response = await request('/api/session/role', { method: 'POST', body: JSON.stringify({ role: 'user' }) }); assert.equal(response.status, 403, 'admin sem perfil de guias não troca');
     cookie = '';
-    response = await request('/api/login', { method: 'POST', body: JSON.stringify({ username: 'administrador', password: '123456' }) }); { const data = await response.json(); assert.equal(data.role, 'admin'); assert.deepEqual(data.roles, ['user', 'admin']); }
+    response = await request('/api/login', { method: 'POST', body: JSON.stringify({ username: 'administrador', password: '123456' }) }); { const data = await response.json(); assert.equal(data.role, 'admin'); assert.deepEqual(data.roles, ['user', 'faturamento', 'admin']); }
     await request('/api/password', { method: 'POST', body: JSON.stringify({ password: 'Multi@1234' }) });
     response = await request('/api/dashboard'); assert.equal(response.status, 403);
     response = await request('/api/session/role', { method: 'POST', body: JSON.stringify({ role: 'user' }) }); assert.equal((await response.json()).role, 'user');
     response = await request('/api/dashboard'); assert.equal(response.status, 200);
     response = await request('/api/users'); assert.equal(response.status, 403);
     response = await request('/api/session/role', { method: 'POST', body: JSON.stringify({ role: 'root' }) }); assert.equal(response.status, 403);
+    // Profissional só existe na glosa de fisioterapia e sai no relatório.
+    const post = (url, data) => request(url, { method: 'POST', body: JSON.stringify(data) });
+    response = await post('/api/guides', { ocs: 'Clínica', patient: 'Fulano', billed: 50, status: 'RASCUNHO', items: ['Glosa de fisioterapia', 'Glosa de taxa'].map((module) => ({ module, specification: 'Sessão', professional: 'Dra. Ana <b>', justification: 'J', amount: 10 })) }); const physio = await response.json(); assert.deepEqual(physio.items.map((item) => item.professional), ['Dra. Ana <b>', '']);
+    response = await request(`/api/guides/${physio.number}/report`); assert.equal((await response.text()).split('– Profissional: Dra. Ana &lt;b&gt;').length, 2);
+    // Perfil Faturamento: só ele acessa os faturamentos, e ele não acessa guias nem administração.
+    response = await request('/api/billing'); assert.equal(response.status, 403);
+    response = await post('/api/session/role', { role: 'faturamento' }); assert.equal((await response.json()).role, 'faturamento');
+    for (const url of ['/api/guides', '/api/dashboard', '/api/draft', '/api/options/justifications?module=Glosa%20de%20taxa', '/api/users']) assert.equal((await request(url)).status, 403, `faturamento não acessa ${url}`);
+    const billingData = { period: 'Outubro/2026', ocs: 'Clínica & Cia', billed_group: 'FUSEX', sent_creditor: 'NOVEMBRO', sent_provider: '06/12/2026', items: [{ patient: 'Laura', guide_code: '202614238', billed: 94, glosa: 28, ajuste: 0, justification: 'Glosa administrativa.' }, { patient: 'Emma', guide_code: '202613427', billed: 2196.43, glosa: 2196.43, ajuste: 5.5, justification: '' }] };
+    assert.equal((await post('/api/billing', { ...billingData, items: [] })).status, 400); assert.equal((await post('/api/billing', { ...billingData, ocs: ' ' })).status, 400); assert.equal((await post('/api/billing', { ...billingData, items: [{ patient: 'X', billed: -1 }] })).status, 400);
+    response = await post('/api/billing', billingData); assert.equal(response.status, 201); const billing = await response.json(); assert.deepEqual(billing.items.map((item) => item.auditado), [66, 5.5]);
+    response = await post('/api/billing', { ...billingData, id: billing.id, period: 'Novembro/2026' }); assert.equal((await response.json()).id, billing.id);
+    response = await request('/api/billing'); { const list = await response.json(); assert.equal(list.length, 1); assert.deepEqual([list[0].period, list[0].patients, list[0].billed, list[0].auditado], ['Novembro/2026', 2, 2290.43, 71.5]); }
+    response = await request(`/api/billing/${billing.id}/report`); { const text = await response.text(); for (const part of ['FATURAMENTO NOVEMBRO/2026', 'Clínica &amp; Cia', '2.290,43', '71,50', 'A4 landscape']) assert.ok(text.includes(part), `relatório tem ${part}`); }
+    for (let i = 0; i < 2; i += 1) assert.equal((await post('/api/options/billing-justifications', { value: 'Guia sem assinatura.' })).status, 201);
+    response = await request('/api/options/billing-justifications'); assert.deepEqual(await response.json(), ['Guia sem assinatura.']);
+    await request('/api/options/billing-justifications', { method: 'DELETE', body: JSON.stringify({ value: 'Guia sem assinatura.' }) }); response = await request('/api/options/billing-justifications'); assert.deepEqual(await response.json(), []);
+    response = await request(`/api/billing/${billing.id}`, { method: 'DELETE' }); assert.equal(response.status, 200); response = await request(`/api/billing/${billing.id}`); assert.equal(response.status, 404);
     cookie = '';
     response = await request('/api/login', { method: 'POST', body: JSON.stringify({ username: 'auditor', password: auditor.temporaryPassword }) }); { const data = await response.json(); assert.equal(data.mustChangePassword, true); assert.match(data.version, /^\d+\.\d+\.\d+$/, "auditor recebe a versão ativa"); }
     response = await request('/api/password', { method: 'POST', body: JSON.stringify({ password: '123456' }) }); assert.equal(response.status, 400);

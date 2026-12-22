@@ -67,7 +67,7 @@ body.loading #login-view { opacity: 0; }
 .status-tabs.role-switch input:checked + span { background: var(--blue); color: #fff; box-shadow: none; }
 .role-choices { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
 .role-choices legend { padding: 0; margin-bottom: 6px; color: var(--ink); font-size: 13px; font-weight: 700; }
-.role-choices.inline { display: flex; gap: 6px; }
+.role-choices.inline { display: flex; flex-wrap: wrap; gap: 6px; }
 .role-choices.inline .role-chip span { width: auto; }
 /* Perfil como chip: checkbox escondido, o chip inteiro é o alvo do clique. */
 .role-chip { flex-direction: row; cursor: pointer; }
@@ -127,6 +127,7 @@ td select { min-width: 190px; }
 td .specification { min-width: 160px; }
 td .specialty, td .crm { min-width: 135px; }
 td textarea { min-width: 230px; }
+td .professional { min-width: 190px; }
 td .amount { min-width: 112px; }
 .money-input { display: flex; align-items: center; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); }
 .money-input:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px rgb(54 95 113 / 15%); }
@@ -278,6 +279,12 @@ td code { display: inline-block; margin: 1px 2px 1px 0; }
 .item-form .save-module-choice { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 9px; min-height: 32px; cursor: pointer; }
 .save-module-choice input { width: 18px; min-height: 18px; height: 18px; margin: 0; padding: 0; accent-color: var(--blue); }
 #remove-saved-module { justify-self: start; }
+.billing-table th, .billing-table td { padding: 8px 6px; }
+.billing-table .patient { min-width: 180px; }
+.billing-table .guide-code { min-width: 106px; }
+.billing-table .money-input { min-width: 108px; }
+.billing-table .justification { min-width: 280px; min-height: 58px; field-sizing: content; font-size: 13px; }
+@media (min-width: 1000px) { #billing-form .identity-grid { grid-template-columns: 1fr 1.4fr 1.3fr; } }
 #saved-justification-search { display: block; min-height: 42px; max-height: 160px; margin: 18px 0 10px; resize: none; overflow-y: auto; }
 .preview-modal-card { width: min(1180px, calc(100vw - 40px)); }
 .preview-paper { max-height: calc(100vh - 150px); overflow-x: hidden; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; background: #e8eeee; padding: 18px; }

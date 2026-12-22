@@ -5,11 +5,12 @@ const { json, fail, html, serve, body, rawBody, httpError, clientAddress, securi
 const auth = require('./lib/auth');
 const guides = require('./lib/guides');
 const options = require('./lib/options');
+const faturamento = require('./lib/faturamento');
 const updates = require('./lib/updates');
 const backups = require('./lib/backups');
 const monitor = require('./lib/monitor');
 const audit = require('./lib/audit');
-const { reportPage } = require('./lib/report');
+const { reportPage, billingPage } = require('./lib/report');
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT || 8080);
@@ -26,11 +27,12 @@ const STATIC = {
   '/fonts/bootstrap-icons.woff2': ['node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2', 'font/woff2'],
   '/fonts/bootstrap-icons.woff': ['node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff', 'font/woff'],
 };
-const PAGES = ['/', '/login', '/guias', '/registros', '/administracao', '/desenvolvedor', '/index.html'];
+const PAGES = ['/', '/login', '/guias', '/registros', '/faturamentos', '/faturamento', '/administracao', '/desenvolvedor', '/index.html'];
 
 // Rotas da API: [método, caminho (texto ou expressão), acesso, ação].
 // Acesso: 'public' sem login; 'session' qualquer usuário logado (mesmo com senha temporária);
-// 'admin' só administrador; 'user' só quem registra guias (administrador não acessa as guias).
+// 'admin' só administrador; 'user' só quem registra guias; 'faturamento' só quem faz faturamento por OCS.
+const ROLE_ERRORS = { admin: 'Acesso exclusivo do administrador.', user: 'Este perfil não acessa as guias.', faturamento: 'Este perfil não acessa os faturamentos.' };
 // Todo usuário vê a versão ativa no cabeçalho, não só o administrador.
 const sessionData = async (session) => ({ ...auth.sessionData(session), version: await updates.activeVersion() });
 const query = (ctx) => Object.fromEntries(ctx.url.searchParams);
@@ -124,6 +126,15 @@ const routes = [
   ['GET', '/api/options/justifications', 'user', (ctx) => options.justifications(ctx.session.userId, ctx.url.searchParams.get('module'))],
   ['POST', '/api/options/justifications', 'user', async (ctx) => { const data = await body(ctx.request); return ctx.reply(201, await options.saveJustification(ctx.session.userId, data.module, data.justification)); }],
   ['DELETE', '/api/options/justifications', 'user', async (ctx) => { const data = await body(ctx.request); await options.deleteJustification(ctx.session.userId, data.module, data.justification); return {}; }],
+
+  ['GET', '/api/billing', 'faturamento', (ctx) => faturamento.list(ctx.session.userId)],
+  ['POST', '/api/billing', 'faturamento', async (ctx) => ctx.reply(201, await faturamento.save(ctx.session.userId, await body(ctx.request)))],
+  ['GET', /^\/api\/billing\/(\d+)\/report$/, 'faturamento', async (ctx) => { html(ctx.response, billingPage(await faturamento.get(Number(ctx.params[1]), ctx.session.userId))); }],
+  ['GET', /^\/api\/billing\/(\d+)$/, 'faturamento', (ctx) => faturamento.get(Number(ctx.params[1]), ctx.session.userId)],
+  ['DELETE', /^\/api\/billing\/(\d+)$/, 'faturamento', async (ctx) => { await faturamento.remove(Number(ctx.params[1]), ctx.session.userId); note(ctx, 'faturamento_excluido', { billing: Number(ctx.params[1]) }); return {}; }],
+  ['GET', '/api/options/billing-justifications', 'faturamento', (ctx) => faturamento.justifications(ctx.session.userId)],
+  ['POST', '/api/options/billing-justifications', 'faturamento', async (ctx) => ctx.reply(201, await faturamento.saveJustification(ctx.session.userId, (await body(ctx.request)).value))],
+  ['DELETE', '/api/options/billing-justifications', 'faturamento', async (ctx) => { await faturamento.deleteJustification(ctx.session.userId, (await body(ctx.request)).value); return {}; }],
 ];
 
 function matchRoute(method, pathname) {
@@ -146,8 +157,7 @@ const server = http.createServer(async (request, response) => {
       session = await auth.authenticated(request);
       if (!session) return fail(response, 401, 'Sessão expirada.');
       if (route?.access !== 'session' && session.mustChangePassword) return fail(response, 403, 'Troque a senha temporária para continuar.');
-      if (route?.access === 'admin' && session.role !== 'admin') return fail(response, 403, 'Acesso exclusivo do administrador.');
-      if (route?.access === 'user' && session.role === 'admin') return fail(response, 403, 'Administradores não acessam as guias.');
+      if (ROLE_ERRORS[route?.access] && session.role !== route.access) return fail(response, 403, ROLE_ERRORS[route.access]);
     }
     if (!route) return fail(response, 404, 'Rota não encontrada.');
     let replied = false;
