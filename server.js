@@ -129,6 +129,7 @@ const routes = [
 
   ['GET', '/api/billing', 'faturamento', (ctx) => faturamento.list(ctx.session.userId)],
   ['POST', '/api/billing', 'faturamento', async (ctx) => ctx.reply(201, await faturamento.save(ctx.session.userId, await body(ctx.request)))],
+  ['POST', '/api/billing/preview', 'faturamento', async (ctx) => ({ html: billingPage(faturamento.preview(await body(ctx.request))) })],
   ['GET', /^\/api\/billing\/(\d+)\/report$/, 'faturamento', async (ctx) => { html(ctx.response, billingPage(await faturamento.get(Number(ctx.params[1]), ctx.session.userId))); }],
   ['GET', /^\/api\/billing\/(\d+)$/, 'faturamento', (ctx) => faturamento.get(Number(ctx.params[1]), ctx.session.userId)],
   ['DELETE', /^\/api\/billing\/(\d+)$/, 'faturamento', async (ctx) => { await faturamento.remove(Number(ctx.params[1]), ctx.session.userId); note(ctx, 'faturamento_excluido', { billing: Number(ctx.params[1]) }); return {}; }],

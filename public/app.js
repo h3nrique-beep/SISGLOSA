@@ -426,7 +426,7 @@ $('#save-guide').onclick = () => saveGuide().catch((error) => toast(error.messag
 $('#finalize-guide').onclick = () => finalizeGuide().catch((error) => toast(error.message, 'error'));
 $('#print-guide').onclick = () => window.open(`/api/guides/${$('#guide-number').value}/report`, '_blank');
 // A folha A4 tem largura fixa: reduz a escala para caber inteira na janela, sem cortar a direita.
-function fitPreview() { const paper = $('#preview .document-model'); if (!paper || $('#preview-modal').hidden) return; paper.style.zoom = ''; const box = $('#preview'), style = getComputedStyle(box), room = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight); paper.style.zoom = Math.min(1, room / paper.offsetWidth); }
+function fitPreview() { const paper = $('#preview').firstElementChild; if (!paper || $('#preview-modal').hidden) return; paper.style.zoom = ''; const box = $('#preview'), style = getComputedStyle(box), room = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight); paper.style.zoom = Math.min(1, room / paper.offsetWidth); }
 $('#module-map').addEventListener('click', (event) => { const chip = event.target.closest('.module-chip'); if (chip) activateModule(chip.dataset.module); });
 // Resumo de uma guia no painel: valores e totais por módulo, sem abrir a edição.
 async function showGuideSummary(number) {
@@ -445,9 +445,11 @@ async function showGuideSummary(number) {
 }
 $('#summary-close').onclick = () => { $('#summary-modal').hidden = true; };
 $('#summary-modal').onclick = (event) => { if (event.target === $('#summary-modal')) $('#summary-close').click(); };
-$('#preview-guide').onclick = () => { renderPreview(); $('#preview-modal').hidden = false; fitPreview(); $('#preview-modal-close').focus(); };
+let previewOpener;
+function openPreview(title, opener) { previewOpener = opener; $('#preview-modal-title').textContent = title; $('#preview-modal').hidden = false; fitPreview(); $('#preview-modal-close').focus(); }
+$('#preview-guide').onclick = () => { renderPreview(); openPreview('Pré-visualização da guia', $('#preview-guide')); };
 addEventListener('resize', fitPreview);
-$('#preview-modal-close').onclick = () => { $('#preview-modal').hidden = true; $('#preview-guide').focus(); };
+$('#preview-modal-close').onclick = () => { $('#preview-modal').hidden = true; previewOpener.focus(); };
 $('#preview-modal').onclick = (event) => { if (event.target === $('#preview-modal')) $('#preview-modal-close').click(); };
 ['guide-code', 'ocs', 'patient', 'attendance-number'].forEach((id) => $("#" + id).addEventListener('input', () => { totals(); persistDraft(); })); $('#attendance-number').addEventListener('input', checkAttendance); bindMoneyInput($('#billed'));
 bindSuggestions($('#ocs'), () => ocsOptions, 'ocs');
@@ -487,11 +489,22 @@ function fillBilling(data = {}) {
 async function confirmDiscardBilling() { return !billingDirty || confirmAction('As alterações deste faturamento ainda não foram salvas e serão perdidas.', { title: 'Descartar alterações', confirm: 'Descartar', danger: true }); }
 async function newBilling() { if (!await confirmDiscardBilling()) return; fillBilling(); navigate('billing-edit'); billingField('period').focus(); }
 async function openBilling(id) { if (!await confirmDiscardBilling()) return; fillBilling(await api(`/api/billing/${id}`)); navigate('billing-edit'); }
-async function saveBilling() {
+function billingData() {
   const header = Object.fromEntries(['period', 'ocs', 'billed_group', 'sent_creditor', 'sent_provider'].map((name) => [name, billingField(name).value]));
   const items = [...$('#billing-items').rows].map(billingValues).filter((item) => Object.values(item).some((value) => String(value).trim() && value !== 0));
-  const saved = await api('/api/billing', { method: 'POST', body: JSON.stringify({ id: billingId, ...header, items }) });
+  return { id: billingId, ...header, items };
+}
+async function saveBilling() {
+  const saved = await api('/api/billing', { method: 'POST', body: JSON.stringify(billingData()) });
   fillBilling(saved); toast('Faturamento salvo.', 'success'); return saved;
+}
+// O próprio relatório impresso, num quadro sem scripts: não abre a impressão e não muda o estilo da tela.
+async function previewBilling() {
+  const { html } = await api('/api/billing/preview', { method: 'POST', body: JSON.stringify(billingData()) });
+  const paper = document.createElement('iframe');
+  paper.className = 'billing-paper'; paper.title = 'Relatório do faturamento'; paper.tabIndex = -1; paper.setAttribute('sandbox', 'allow-same-origin'); paper.srcdoc = html;
+  paper.onload = () => { paper.style.zoom = ''; paper.style.height = `${paper.contentDocument.documentElement.scrollHeight + 40}px`; fitPreview(); };
+  $('#preview').replaceChildren(paper); openPreview('Pré-visualização do faturamento', $('#billing-preview'));
 }
 const printBilling = (id) => window.open(`/api/billing/${id}/report`, '_blank');
 async function loadBilling() {
@@ -517,6 +530,7 @@ $('#billing-add-item').onclick = () => { $('.patient', addBillingItem()).focus()
 billingForm.addEventListener('input', changeBilling);
 billingForm.addEventListener('submit', (event) => { event.preventDefault(); saveBilling().catch((error) => toast(error.message, 'error')); });
 $('#billing-save').onclick = () => billingForm.requestSubmit();
+$('#billing-preview').onclick = () => previewBilling().catch((error) => toast(error.message, 'error'));
 $('#billing-print').onclick = async () => { if (!billingDirty && billingId) return printBilling(billingId); if (!billingForm.reportValidity()) return; const report = window.open('', '_blank'); try { const saved = await saveBilling(); if (report) report.location = `/api/billing/${saved.id}/report`; } catch (error) { report?.close(); toast(error.message, 'error'); } };
 addEventListener('beforeunload', (event) => { if (billingDirty) event.preventDefault(); });
 

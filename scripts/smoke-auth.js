@@ -91,11 +91,13 @@ async function wait() {
     response = await post('/api/guides', { ocs: 'Clínica', patient: 'Fulano', billed: 50, status: 'RASCUNHO', items: ['Glosa de fisioterapia', 'Glosa de taxa'].map((module) => ({ module, specification: 'Sessão', professional: 'Dra. Ana <b>', justification: 'J', amount: 10 })) }); const physio = await response.json(); assert.deepEqual(physio.items.map((item) => item.professional), ['Dra. Ana <b>', '']);
     response = await request(`/api/guides/${physio.number}/report`); assert.equal((await response.text()).split('– Profissional: Dra. Ana &lt;b&gt;').length, 2);
     // Perfil Faturamento: só ele acessa os faturamentos, e ele não acessa guias nem administração.
-    response = await request('/api/billing'); assert.equal(response.status, 403);
+    response = await request('/api/billing'); assert.equal(response.status, 403); assert.equal((await post('/api/billing/preview', {})).status, 403);
     response = await post('/api/session/role', { role: 'faturamento' }); assert.equal((await response.json()).role, 'faturamento');
     for (const url of ['/api/guides', '/api/dashboard', '/api/draft', '/api/options/justifications?module=Glosa%20de%20taxa', '/api/users']) assert.equal((await request(url)).status, 403, `faturamento não acessa ${url}`);
     const billingData = { period: 'Outubro/2026', ocs: 'Clínica & Cia', billed_group: 'FUSEX', sent_creditor: 'NOVEMBRO', sent_provider: '06/12/2026', items: [{ patient: 'Laura', guide_code: '202614238', billed: 94, glosa: 28, ajuste: 0, justification: 'Glosa administrativa.' }, { patient: 'Emma', guide_code: '202613427', billed: 2196.43, glosa: 2196.43, ajuste: 5.5, justification: '' }] };
     assert.equal((await post('/api/billing', { ...billingData, items: [] })).status, 400); assert.equal((await post('/api/billing', { ...billingData, ocs: ' ' })).status, 400); assert.equal((await post('/api/billing', { ...billingData, items: [{ patient: 'X', billed: -1 }] })).status, 400);
+    for (const [draft, part] of [[billingData, '2.290,43'], [{}, 'TOTAL:']]) { response = await post('/api/billing/preview', draft); assert.equal(response.status, 200); assert.ok((await response.json()).html.includes(part), `prévia tem ${part}`); }
+    assert.deepEqual(await (await request('/api/billing')).json(), [], 'a prévia não grava');
     response = await post('/api/billing', billingData); assert.equal(response.status, 201); const billing = await response.json(); assert.deepEqual(billing.items.map((item) => item.auditado), [66, 5.5]);
     response = await post('/api/billing', { ...billingData, id: billing.id, period: 'Novembro/2026' }); assert.equal((await response.json()).id, billing.id);
     response = await request('/api/billing'); { const list = await response.json(); assert.equal(list.length, 1); assert.deepEqual([list[0].period, list[0].patients, list[0].billed, list[0].auditado], ['Novembro/2026', 2, 2290.43, 71.5]); }

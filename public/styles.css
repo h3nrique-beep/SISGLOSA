@@ -289,6 +289,7 @@ td code { display: inline-block; margin: 1px 2px 1px 0; }
 .preview-modal-card { width: min(1180px, calc(100vw - 40px)); }
 .preview-paper { max-height: calc(100vh - 150px); overflow-x: hidden; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; background: #e8eeee; padding: 18px; }
 .document-model { width: 190mm; min-height: 267mm; margin: auto; background: #fff; color: #111; padding: 9mm; font: 9pt "Times New Roman", serif; }
+.billing-paper { display: block; width: 297mm; height: 210mm; margin: auto; border: 0; background: #fff; pointer-events: none; }
 .document-model .official { margin-bottom: 9px; text-align: center; font: 700 8pt Arial, sans-serif; line-height: 1.2; }
 .document-model .official-logo { display: block; width: 24px; max-height: 32px; margin: 0 auto 2px; object-fit: contain; }
 .document-model .identity { font-weight: 700; line-height: 1.35; }
@@ -297,13 +298,15 @@ td code { display: inline-block; margin: 1px 2px 1px 0; }
 .document-model h3 + table { margin-top: 0; }
 .document-model table { min-width: 0; margin: 6px 0 12px; border-collapse: collapse; font-size: 9pt; }
 .document-model th, .document-model td { height: auto; border: 1px solid #000; background: #fff; color: #111; padding: 3px; vertical-align: top; text-transform: none; letter-spacing: 0; white-space: normal; }
+.document-model th, .document-model td, .document-model .identity { overflow-wrap: anywhere; }
 .document-model th { text-align: center; }
 .document-model tbody tr:last-child td { border-bottom: 1px solid #000; }
 .document-model table:not(.summary) { table-layout: fixed; }
 .document-model table:not(.summary) th:nth-child(1), .document-model table:not(.summary) td:nth-child(1) { width: 5.25%; }
 .document-model table:not(.summary) th:nth-child(2), .document-model table:not(.summary) td:nth-child(2) { width: 37.22%; }
-.document-model table:not(.summary) th:nth-child(3), .document-model table:not(.summary) td:nth-child(3) { width: 46.84%; }
-.document-model table:not(.summary) th:nth-child(4), .document-model table:not(.summary) td:nth-child(4) { width: 10.69%; }
+.document-model table:not(.summary) th:nth-child(3), .document-model table:not(.summary) td:nth-child(3) { width: 44.03%; }
+.document-model table:not(.summary) td:nth-child(3) { white-space: pre-line; text-align: justify; }
+.document-model table:not(.summary) th:nth-child(4), .document-model table:not(.summary) td:nth-child(4) { width: 13.5%; }
 .document-model .summary { table-layout: fixed; }
 .document-model .summary th:nth-child(1), .document-model .summary td:nth-child(1) { width: 14.35%; }
 .document-model .summary th:nth-child(2), .document-model .summary td:nth-child(2) { width: 14.35%; }
